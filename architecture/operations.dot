@@ -1,0 +1,68 @@
+digraph operations {
+    graph [rankdir=TB, bgcolor="white", fontname="Arial", fontsize=14,
+           fontcolor="#243347", splines=polyline, nodesep=0.23, ranksep=0.22,
+           pad=0.1, dpi=220, labelloc=t, newrank=true];
+    node [shape=box, style="rounded,filled", fontname="Arial", fontsize=13,
+          fontcolor="#17212d", color="#667789", fillcolor="#f4f6f8",
+          penwidth=1.1, margin="0.13,0.09"];
+    edge [fontname="Arial", fontsize=11, fontcolor="#39495b", color="#4f6378",
+          penwidth=1.1, arrowsize=0.7];
+
+    subgraph cluster_deploy {
+        graph [label=<<B>Развёртывание</B>>, labeljust=l, color="#91a0b0", style="rounded", margin=13];
+        ci [label=<<B>GitHub Actions (hosted)</B><BR/>Коммит / pull request<BR/>Тесты · сборка Docker-образа<BR/>OIDC → короткий IAM-токен>, fillcolor="#e3edf6", color="#587f9e"];
+        registry [label=<<B>Container Registry</B><BR/>Тег коммита, digest>];
+        runner [label=<<B>Self-hosted runner</B><BR/>Служебное окружение в VPC<BR/>RBAC: namespace приложения>];
+        api [label=<<B>Private Kubernetes API</B><BR/>Helm: upgrade / rollback>];
+        deploy [label=<<B>Deployment</B><BR/>Новые поды · probes>, fillcolor="#e3edf6", color="#587f9e"];
+        ingress [label=<<B>ALB Ingress controller</B><BR/>Настройка ALB>];
+        tf [label=<<B>Администратор в VPC</B><BR/>IAM · Terraform<BR/>Bootstrap Helm>];
+        cloudapi [label=<<B>Yandex Cloud API</B><BR/>Инфраструктура · IAM>];
+        state [label=<<B>Object Storage</B><BR/>Закрытый Terraform state>];
+
+        ci -> registry [label="HTTPS:443 push"];
+        ci -> runner [dir=back, label="HTTPS:443\nПолучение задания"];
+        runner -> api [label="HTTPS:443\nHelm"];
+        api -> deploy [label="Deployment / rollout"];
+        deploy -> registry [label="HTTPS:443 pull\n(kubelet)", constraint=false];
+        api -> ingress [dir=back, label="Watch Ingress\nHTTPS:443"];
+        ingress -> cloudapi [label="HTTPS:443\nКонфигурация ALB"];
+        tf -> cloudapi [label="HTTPS:443\nplan / apply"];
+        tf -> state [label="S3 / HTTPS:443"];
+
+        {rank=same; registry; runner;}
+        {rank=same; deploy; ingress; tf;}
+        {rank=same; cloudapi; state;}
+        cloudapi -> state [style=invis];
+        deploy -> ingress [style=invis, weight=100];
+        ingress -> tf [style=invis, weight=100];
+    }
+
+    subgraph cluster_ops {
+        graph [label=<<B>Эксплуатация</B>>, labeljust=l, color="#91a0b0", style="rounded", margin=13];
+        app [label=<<B>Приложение в Kubernetes</B><BR/>HTTP API / метрики / stdout>, fillcolor="#e3edf6", color="#587f9e"];
+        eso [label=<<B>External Secrets Operator</B><BR/>Lockbox → K8s Secret<BR/>SA: lockbox.payloadViewer>];
+        prom [label=<<B>Prometheus agent</B><BR/>Scrape /metrics>];
+        fluent [label=<<B>Fluent Bit</B><BR/>Читает stdout/stderr>];
+        lockbox [label=<<B>Yandex Lockbox</B><BR/>Секреты приложения>, fillcolor="white"];
+        monitoring [label=<<B>Managed Service for</B><BR/><B>Prometheus</B><BR/>Monitoring / Monium Metrics<BR/>Метрики, оповещения>];
+        log [label=<<B>Cloud Logging</B><BR/>Приложение и аудит>];
+        audit [label=<<B>Audit Trails</B><BR/>События управления>];
+        pg [label=<<B>Managed PostgreSQL</B><BR/>Автоматические копии / PITR>];
+
+        app -> eso [dir=back, label="K8s Secret"];
+        app -> prom [dir=back, label="HTTP:8080\n/metrics"];
+        app -> fluent [label="stdout/stderr"];
+        eso -> lockbox [label="HTTPS:443"];
+        prom -> monitoring [label="HTTPS:443\nremote_write"];
+        fluent -> log [label="TLS:443"];
+        audit -> log [label="События аудита"];
+        {rank=same; eso; prom; fluent;}
+        {rank=same; lockbox; monitoring; log;}
+        {rank=same; pg; audit;}
+        pg -> monitoring [label="Метрики СУБД", constraint=false];
+        lockbox -> pg [style=invis];
+        log -> audit [style=invis];
+    }
+    cloudapi -> app [style=invis, minlen=1];
+}

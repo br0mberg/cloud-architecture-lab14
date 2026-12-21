@@ -1,0 +1,46 @@
+digraph architecture {
+    graph [rankdir=TB, bgcolor="white", fontname="Arial", fontsize=14,
+           fontcolor="#243347", splines=polyline, nodesep=0.28, ranksep=0.32,
+           pad=0.12, dpi=220, labelloc=t];
+    node [shape=box, style="rounded,filled", fontname="Arial", fontsize=13,
+          fontcolor="#17212d", color="#667789", fillcolor="#f4f6f8",
+          penwidth=1.1, margin="0.16,0.10"];
+    edge [fontname="Arial", fontsize=11, fontcolor="#39495b", color="#4f6378",
+          penwidth=1.1, arrowsize=0.75];
+
+    dns [label=<<B>Yandex Cloud DNS</B><BR/>A → публичный IP ALB<BR/>TTL 300 с>, fillcolor="white"];
+    user [label=<<B>Браузер пользователя</B><BR/>Студент / преподаватель>, fillcolor="white"];
+    { rank=same; dns; user; }
+    dns -> user [dir=both, label="DNS через резолвер\nUDP/TCP 53", weight=100];
+
+    subgraph cluster_vpc {
+        label=<<B>Yandex Virtual Private Cloud</B><BR/><FONT POINT-SIZE="11">Регион ru-central1 · группы безопасности (SG)</FONT>>;
+        labeljust=l; labelloc=t; style="rounded"; color="#91a0b0"; penwidth=1.3; margin=15;
+
+        alb [label=<<B>Yandex Application Load Balancer</B><BR/>Публичный IPv4 · 3 подсети ALB<BR/>Терминация TLS (Certificate Manager)<BR/>Smart Web Security / WAF · SG: вход 443>, fillcolor="#e3edf6", color="#587f9e"];
+
+        service [label=<<B>Managed Service for Kubernetes</B><BR/>Региональный master · частные worker-узлы<BR/>Service NodePort 30080 · SG: доступ от ALB>, fillcolor="white"];
+        pods [label=<<B>Deployment «Консультации»</B><BR/>3–12 stateless pods · HPA<BR/>3 группы worker-узлов (по 1–3)>, fillcolor="#e3edf6", color="#587f9e"];
+        service -> pods [label="HTTP:8080"];
+
+        nat [label=<<B>VPC NAT gateway</B><BR/>Исходящий доступ<BR/>маршрут 0.0.0.0/0>, fillcolor="white"];
+        pg [label=<<B>Managed Service for PostgreSQL</B><BR/>RW-эндпоинт к текущему master<BR/>3 хоста · синхронная репликация<BR/>SG: доступ только от приложения>, fillcolor="#e9eef2"];
+
+        zones [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" COLOR="#a5b0bc" CELLSPACING="0" CELLPADDING="6">
+            <TR><TD COLSPAN="4" BGCOLOR="#e9eef2"><B>Размещение ресурсов и подсетей по зонам</B></TD></TR>
+            <TR><TD BGCOLOR="#f4f6f8"><B>Подсети</B></TD><TD BGCOLOR="#f4f6f8"><B>ru-central1-a</B></TD><TD BGCOLOR="#f4f6f8"><B>ru-central1-d</B></TD><TD BGCOLOR="#f4f6f8"><B>ru-central1-e</B></TD></TR>
+            <TR><TD ALIGN="LEFT">ALB<BR/>выделенные</TD><TD>alb-a<BR/>ALB</TD><TD>alb-d<BR/>ALB</TD><TD>alb-e<BR/>ALB</TD></TR>
+            <TR><TD ALIGN="LEFT">Приложение<BR/>частные</TD><TD>app-a<BR/>worker + pods</TD><TD>app-d<BR/>worker + pods</TD><TD>app-e<BR/>worker + pods</TD></TR>
+            <TR><TD ALIGN="LEFT">База данных<BR/>частные</TD><TD>db-a<BR/>master*</TD><TD>db-d<BR/>реплика*</TD><TD>db-e<BR/>реплика*</TD></TR>
+            <TR><TD COLSPAN="4" ALIGN="LEFT"><FONT POINT-SIZE="11">* Роли хостов до отказа. Мастер может смениться.</FONT></TD></TR>
+          </TABLE>>];
+
+        alb -> service [label="HTTP:30080\nПроверка TCP:10501", tailport=s, headport=n];
+        pods -> pg [label="PostgreSQL / TLS:6432\nsslmode=verify-full", tailport=s, headport=n];
+        nat -> pods [dir=back, label="Исходящий\nHTTPS:443", constraint=false];
+        {rank=same; pods; nat;}
+        pg -> zones [style=invis];
+    }
+
+    user -> alb [label="HTTPS:443"];
+}
