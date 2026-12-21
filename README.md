@@ -57,7 +57,7 @@ Prometheus agent собирает метрики приложения с `/metri
 | API Gateway | Не используется | — | У приложения один HTTP API, отдельное управление API отсутствует |
 | HTTPS/TLS | Yandex Certificate Manager, ALB, TLS PostgreSQL | Защищённое подключение браузера и клиента БД | ALB использует управляемый сертификат, клиент БД проверяет сертификат сервера |
 | WAF | Yandex Smart Web Security (WAF-профиль ALB) | Фильтрация типовых веб-атак и ограничение нежелательного трафика | Снижение риска атак на публичный HTTP-вход |
-| Группы безопасности | Yandex VPC Security Groups | Вход 443, ALB → узлы 30080/10501, приложение → БД 6432 | БД и рабочие узлы недоступны из интернета |
+| Группы безопасности | Yandex VPC Security Groups | Порт 443 из интернета, 30080/10501 от ALB к узлам, 6432 от приложения к БД | БД и рабочие узлы недоступны из интернета |
 | IAM, секреты | Yandex Identity and Access Management, Yandex Lockbox, ESO, Yandex Key Management Service | Раздельные сервисные аккаунты, пароли БД и секреты сессий | Доступ по минимально необходимым ролям. ESO синхронизирует секреты в namespace приложения, Secret защищён RBAC и шифрованием etcd с ключом KMS |
 | ВМ, Docker, реестр | Управляемые рабочие узлы Kubernetes, Docker, Yandex Container Registry | Сборка OCI-образа приложения, хранение версий | Отдельные ВМ для приложения не нужны. Узлы обслуживаются в составе кластера, образ переносим между средами |
 | Kubernetes: Deployment, Service, Ingress, Helm | Yandex Managed Service for Kubernetes, ALB Ingress Controller, Helm | Реплики, NodePort, правила L7 и релизы | Один и тот же контейнер обслуживает HTTP, обновляется постепенно и восстанавливается после отказа |

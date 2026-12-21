@@ -10,14 +10,14 @@ digraph operations {
 
     subgraph cluster_deploy {
         graph [label=<<B>Развёртывание</B>>, labeljust=l, color="#91a0b0", style="rounded", margin=13];
-        ci [label=<<B>GitHub Actions (hosted)</B><BR/>Коммит / pull request<BR/>Тесты · сборка Docker-образа<BR/>OIDC → короткий IAM-токен>, fillcolor="#e3edf6", color="#587f9e"];
+        ci [label=<<B>GitHub Actions (hosted)</B><BR/>Коммит и pull request<BR/>Тесты и сборка Docker-образа<BR/>IAM-токен через OIDC>, fillcolor="#e3edf6", color="#587f9e"];
         registry [label=<<B>Container Registry</B><BR/>Тег коммита, digest>];
         runner [label=<<B>Self-hosted runner</B><BR/>Служебное окружение в VPC<BR/>RBAC: namespace приложения>];
         api [label=<<B>Private Kubernetes API</B><BR/>Helm: upgrade / rollback>];
-        deploy [label=<<B>Deployment</B><BR/>Новые поды · probes>, fillcolor="#e3edf6", color="#587f9e"];
+        deploy [label=<<B>Deployment</B><BR/>Новые Pod, проверки готовности>, fillcolor="#e3edf6", color="#587f9e"];
         ingress [label=<<B>ALB Ingress controller</B><BR/>Настройка ALB>];
-        tf [label=<<B>Администратор в VPC</B><BR/>IAM · Terraform<BR/>Bootstrap Helm>];
-        cloudapi [label=<<B>Yandex Cloud API</B><BR/>Инфраструктура · IAM>];
+        tf [label=<<B>Администратор в VPC</B><BR/>IAM, Terraform<BR/>Bootstrap Helm>];
+        cloudapi [label=<<B>Yandex Cloud API</B><BR/>Инфраструктура и IAM>];
         state [label=<<B>Object Storage</B><BR/>Закрытый Terraform state>];
 
         ci -> registry [label="HTTPS:443 push"];
@@ -40,8 +40,8 @@ digraph operations {
 
     subgraph cluster_ops {
         graph [label=<<B>Эксплуатация</B>>, labeljust=l, color="#91a0b0", style="rounded", margin=13];
-        app [label=<<B>Приложение в Kubernetes</B><BR/>HTTP API / метрики / stdout>, fillcolor="#e3edf6", color="#587f9e"];
-        eso [label=<<B>External Secrets Operator</B><BR/>Lockbox → K8s Secret<BR/>SA: lockbox.payloadViewer>];
+        app [label=<<B>Приложение в Kubernetes</B><BR/>HTTP API, метрики, stdout>, fillcolor="#e3edf6", color="#587f9e"];
+        eso [label=<<B>External Secrets Operator</B><BR/>Синхронизация Lockbox с Secret<BR/>SA: lockbox.payloadViewer>];
         prom [label=<<B>Prometheus agent</B><BR/>Scrape /metrics>];
         fluent [label=<<B>Fluent Bit</B><BR/>Читает stdout/stderr>];
         lockbox [label=<<B>Yandex Lockbox</B><BR/>Секреты приложения>, fillcolor="white"];
